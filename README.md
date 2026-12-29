@@ -38,7 +38,7 @@ Create a Superstar and Create a Taunt are not in the game.
 
 ## Required content files
 
-**Download: link to follow**
+**Download: [PRJ SD! content (MEGA)](https://mega.nz/file/I01RDb5Y#qaG8xWMyUzeEuhLa58Ncq34KnE8iV7nlBiauZc0yJKY)**
 
 The archive holds the project's `Content` folder: the maps, characters, motions, move and wrestler data, menus, sounds, music, films and materials. The code loads all of these when the game starts, so they are required both to play the game and to work on it in the editor. Without them the code still compiles, but there is no menu to open, no arena to load and no wrestler to pick.
 
