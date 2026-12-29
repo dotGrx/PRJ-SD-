@@ -1,6 +1,7 @@
 # Game content: kept on disk, not in git (a separate download, see README.md)
 /Content/
 /Content*.zip
+/PRJ-SD-*.zip
 
 # Import scripts: kept on disk, not in git
 /Scripts/

@@ -289,7 +289,9 @@
 				FString::Printf(TEXT("VIDEO: in Play mode the window's rows are passed over, SHADOWS (%d) holds until it ends: %s (%s)"), InPlay, *After.ToString(), *Editors.ToString()));
 		}
 		// ---- from here on as in a game with a window of its own
+#if WITH_EDITOR
 		TGuardValue<bool> NoEditor(GIsEditor, false);
+#endif
 		const FSD2VideoOptions Before = Settings->GetOptions();
 		const FSD2VideoLook& Look = *Page().GetVideoLook();
 		// an answer: 0 yes, 1 no, 2 none

@@ -1,6 +1,9 @@
 // PRJ SD! - hobbyist port of WWF SmackDown! 2 (PS1, SLUS-01234).
 
 #include "SD2/Tests/SD2PoseScan.h"
+
+#if !UE_BUILD_SHIPPING
+
 #include "SD2/Tests/SD2TestData.h"
 #include "Algo/Count.h"
 #include "Async/ParallelFor.h"
@@ -626,3 +629,5 @@ void SD2TestPoseScan(TFunctionRef<void(bool, const FString&)> Check, TFunctionRe
 	}
 	Info(FString::Printf(TEXT("pose scan took %.1f s"), FPlatformTime::Seconds() - StartTime));
 }
+
+#endif

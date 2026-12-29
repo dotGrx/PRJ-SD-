@@ -425,7 +425,7 @@ protected:
 	virtual int32 DefaultItem() const { return 0; }
 
 	/** the prop's rules */
-	virtual TUniquePtr<FSD2Prop> MakeLogic() const PURE_VIRTUAL(ASD2PropActor::MakeLogic, return nullptr;);
+	virtual TUniquePtr<FSD2Prop> MakeLogic() const { checkNoEntry(); return nullptr; }          // (PURE_VIRTUAL writes the place of this file into the game)
 	/** ...and where it stands at first: at the placement */
 	virtual void PlaceLogic();
 

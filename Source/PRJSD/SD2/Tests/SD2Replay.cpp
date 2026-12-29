@@ -1,6 +1,9 @@
 // PRJ SD! - hobbyist port of WWF SmackDown! 2 (PS1, SLUS-01234).
 
 #include "SD2/Tests/SD2Replay.h"
+
+#if !UE_BUILD_SHIPPING
+
 #include "SD2/AI/SD2CpuController.h"
 #include "SD2/Arena/SD2ArenaData.h"
 #include "SD2/Arena/SD2Backstage.h"
@@ -2586,3 +2589,5 @@ void SD2TestReplay(const FString& Params, bool bLog, TFunctionRef<void(bool, con
 	Check(AllSeen > 0, FString::Printf(TEXT("replay: %d of %d recorded ticks played, %d wrong motions, %d wrong values, %d of things, %d bodies off, %d kinds"), AllSeen, AllTicks, AllMotions, AllValues,
 		AllOfThings, AllPoints, Kinds.Num()));
 }
+
+#endif

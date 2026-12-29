@@ -1,6 +1,9 @@
 // PRJ SD! - hobbyist port of WWF SmackDown! 2 (PS1, SLUS-01234).
 
 #include "SD2/Tests/SD2CombatTestCommandlet.h"
+
+#if !UE_BUILD_SHIPPING                      // (the game as it goes out has the class, but no test)
+
 #include "Algo/Count.h"
 #include "SD2/Tests/SD2TestData.h"
 #include "SD2/Data/SD2EntranceData.h"
@@ -8575,6 +8578,7 @@ namespace
 
 USD2CombatTestCommandlet::USD2CombatTestCommandlet()
 {
+	IsEditor = WITH_EDITOR;                      // (it runs in the packaged game too, on the cooked data)
 	IsClient = false;
 	IsServer = false;
 	LogToConsole = true;
@@ -8777,3 +8781,14 @@ int32 USD2CombatTestCommandlet::Main(const FString& Params)
 	UE_LOG(LogTemp, Display, TEXT("SD2COMBAT %s (%d failures)"), Failures == 0 ? TEXT("ALL PASSED") : TEXT("FAILED"), Failures);
 	return Failures == 0 ? 0 : 1;
 }
+
+#else
+
+USD2CombatTestCommandlet::USD2CombatTestCommandlet() = default;
+
+int32 USD2CombatTestCommandlet::Main(const FString& Params)
+{
+	return 1;
+}
+
+#endif
