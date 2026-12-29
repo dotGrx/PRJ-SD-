@@ -1,0 +1,39 @@
+# Game content: kept on disk, not in git (a separate download, see README.md)
+/Content/
+/Content*.zip
+
+# Import scripts: kept on disk, not in git
+/Scripts/
+
+# Unreal build output and local state
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+/Build/
+
+# Generated solutions and IDE state
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.user
+
+# Disc images and rips
+*.bin
+*.cue
+*.iso
+*.img
+
+# Python, logs, leftovers
+__pycache__/
+*.pyc
+*.log
+*.err
+*.tmp
+*.bak
+*.orig
+Thumbs.db
+desktop.ini
