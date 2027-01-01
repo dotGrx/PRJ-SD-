@@ -1523,6 +1523,10 @@ struct PRJSD_API FSD2VsLook
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gauges")
 	int32 WinnerStays = 0;
 
+	/** Cross goes straight to WINNER, and from there on without waiting. (In SD2 nothing shortens the gauges: sd2.OriginalFaults.) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gauges")
+	bool bCrossEndsGauges = true;
+
 	/** The men are there after so many frames, then the menu after so many... */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Times", meta=(ClampMin=1))
 	int32 InFrames = 1;

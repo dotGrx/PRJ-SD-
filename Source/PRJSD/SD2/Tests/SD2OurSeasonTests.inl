@@ -207,3 +207,137 @@
 		Sorted.Sort();
 		Info(TEXT("our season: ") + FString::Join(Sorted, TEXT(" ")));
 	}
+
+	/** The gauges of a match that is skipped: Cross goes straight to WINNER, and it ends as if somebody had waited. Every kind of match that comes up in two seasons. */
+	void TestSkippedMatches()
+	{
+		const USD2SeasonData* Data = USD2GameData::GetSeason();
+		FSD2MenuArt Art;
+		const USD2SeasonScreensData* Look = Art.Load() ? Art.LoadSeason() : nullptr;
+		if (!Data || !Look)
+		{
+			Check(false, TEXT("our season: the screens of a skipped match are there"));
+			return;
+		}
+		struct FSeen
+		{
+			int32 Frames = 0;
+			FString AtTheEnd;
+			bool bOver = false;
+		};
+		constexpr int32 Most = 20000, OfEachKind = 3;
+		const FString Gauges = TEXT("phase=Gauges"), Winner = TEXT("phase=Winner"), Left = TEXT(", gauges ");
+		auto GaugesOf = [&Left](const FString& State) { return State.Mid(State.Find(Left) + Left.Len()); };
+		int32 NumScreens = 0, NumAlike = 0, NumRumbles = 0, NumQuick = 0, NumHeld = 0, NumOriginal = 0, NumPrompts = 0, NumNoScreen = 0, FramesWaited = 0, FramesWithCross = 0;
+		TMap<FString, int32> Kinds;
+		for (int32 Seed = 0; Seed < 2; ++Seed)
+		{
+			FOurSeason S(*Data, 40 + Seed, {});
+			for (int32 n = 0; n < Data->NumShows(); ++n)
+			{
+				S.PlayShow([&]()
+				{
+					if (S.Show.GetStep() != ESD2ShowStep::Versus || !S.Show.IsSkipped())
+					{
+						return;
+					}
+					const FSD2SeasonMatchKind* Kind = S.Rules.KindOf(*S.Card.Now());
+					if (++Kinds.FindOrAdd(Kind->Match.GetAssetName()) > OfEachKind)
+					{
+						return;
+					}
+					const FSD2Rng Before = S.Rng;
+					// Press: which buttons are held in this frame
+					auto Watch = [&](TFunctionRef<uint16(const FString&, int32)> Press)
+					{
+						FSeen Seen;
+						S.Rng = Before;
+						FSD2CardVersus Vs;
+						FSD2MenuBackground Bg;
+						TArray<ESD2MenuSound> Sounds;
+						if (!Vs.Begin(Art, Look->Versus, Look->Bracket.Tournament, S.Rules, S.Show, FSD2MenuPad(), Bg))
+						{
+							return Seen;
+						}
+						Seen.AtTheEnd = Vs.DebugState();
+						for (; !Vs.IsOver() && Seen.Frames < Most; ++Seen.Frames)
+						{
+							FSD2MenuCanvas C;
+							const FString Was = Vs.DebugState();
+							Vs.Tick(Press(Was, Seen.Frames), S.Show, Bg, C, Sounds);
+							Seen.AtTheEnd = Vs.DebugState();
+							NumPrompts += Was.Contains(Gauges) && Bg.Prompts == ESD2MenuPrompts::BelowNoBack ? 1 : 0;
+						}
+						Seen.bOver = Vs.IsOver() && !Vs.GoesBack();
+						return Seen;
+					};
+					const FSeen Waited = Watch([](const FString&, int32) { return uint16(0); });
+					if (Waited.Frames == 0)
+					{
+						++NumNoScreen;
+						S.Rng = Before;
+						return;
+					}
+					// pressed when the gauges are there, let go, pressed again
+					int32 Pressed = -10, First = -1, Second = -1;
+					const FSeen Cross = Watch([&](const FString& State, int32 Frame)
+					{
+						const bool bFirst = First < 0 && State.Contains(Gauges), bSecond = First >= 0 && Second < 0 && Frame > First + 4 && State.Contains(Winner);
+						First = bFirst ? Frame : First;
+						Second = bSecond ? Frame : Second;
+						Pressed = bFirst || bSecond ? Frame : Pressed;
+						return uint16(Frame < Pressed + 3 ? SD2Pad::Cross : 0);
+					});
+					// pressed while the men come in, and never let go
+					int32 HeldToWinner = -1;
+					const FSeen Held = Watch([&](const FString& State, int32 Frame)
+					{
+						HeldToWinner = HeldToWinner < 0 && State.Contains(Winner) ? Frame : HeldToWinner;
+						return uint16(Frame >= 20 ? SD2Pad::Cross : 0);
+					});
+					FSeen Original;
+					{
+						const SD2::FOriginalScope Way(true);
+						Original = Watch([&](const FString& State, int32 Frame) { return uint16(State.Contains(Gauges) && (Frame & 1) ? SD2Pad::Cross : 0); });
+					}
+					S.Rng = Before;
+					const bool bRumble = Kind->Layout == ESD2CardLayout::Rumble;
+					// (of thirty men the last four are there; with one of them left it is over, whoever the others are)
+					const FString End = GaugesOf(Cross.AtTheEnd);
+					TArray<FString> Each;
+					End.ParseIntoArray(Each, TEXT(" "));
+					const bool bOneLeft = Each.FilterByPredicate([](const FString& E) { return FCString::Atoi(*E) > 0; }).Num() == 1;
+					const bool bAlike = Waited.bOver && Cross.bOver && (bRumble ? bOneLeft : Cross.AtTheEnd.Contains(Left) && End == GaugesOf(Waited.AtTheEnd));
+					const bool bQuick = First > 0 && Second == First + 5 && Cross.Frames == Second + 1;
+					const int32 Lights = Art->Versus.WinnerStays + (bRumble ? 0 : Art->Versus.WinnerFrames);
+					const bool bHeld = Held.bOver && HeldToWinner > 0 && Held.Frames == HeldToWinner + Lights && HeldToWinner <= First + 1;
+					const bool bOriginal = Original.bOver && Original.Frames == Waited.Frames;
+					if (!bAlike || !bQuick || !bHeld || !bOriginal)
+					{
+						Info(FString::Printf(TEXT("skipped: %s: alike %d quick %d held %d original %d | waited %d: %s | Cross in %d and %d, %d: %s | held to %d, %d | original %d"), *Kind->Match.GetAssetName(),
+							bAlike, bQuick, bHeld, bOriginal, Waited.Frames, *Waited.AtTheEnd, First, Second, Cross.Frames, *Cross.AtTheEnd, HeldToWinner, Held.Frames, Original.Frames));
+					}
+					++NumScreens;
+					NumAlike += bAlike;
+					NumQuick += bQuick;
+					NumHeld += bHeld;
+					NumOriginal += bOriginal;
+					NumRumbles += bRumble;
+					FramesWaited += Waited.Frames;
+					FramesWithCross += Cross.Frames;
+				});
+				S.Show.CreditsAreShown();
+			}
+		}
+		Check(Kinds.Num() > 20 && NumScreens > Kinds.Num() && NumRumbles > 0 && NumAlike == NumScreens, FString::Printf(TEXT("skipped: %d of %d matches (%d kinds, %d Royal Rumbles) end with Cross as they do for somebody who waits"),
+			NumAlike, NumScreens, Kinds.Num(), NumRumbles));
+		Check(NumQuick == NumScreens, FString::Printf(TEXT("skipped: %d of %d: Cross goes to WINNER in the next frame, and once more Cross ends it"), NumQuick, NumScreens));
+		Check(NumHeld == NumScreens, FString::Printf(TEXT("skipped: %d of %d: a button that is held since before counts once, WINNER stays for its time"), NumHeld, NumScreens));
+		Check(NumOriginal == NumScreens, FString::Printf(TEXT("skipped: %d of %d: with SD2's own ways Cross shortens no gauges"), NumOriginal, NumScreens));
+		Check(NumPrompts > 0, FString::Printf(TEXT("skipped: the prompt for Cross is there with the gauges (%d frames)"), NumPrompts));
+		TArray<FString> Sorted;
+		Kinds.GetKeys(Sorted);
+		Sorted.Sort();
+		Info(FString::Printf(TEXT("skipped: %.1f s for somebody who waits, %.1f s with Cross; %d without a screen; %s"), FramesWaited / 60.0 / FMath::Max(1, NumScreens),
+			FramesWithCross / 60.0 / FMath::Max(1, NumScreens), NumNoScreen, *FString::Join(Sorted, TEXT(" "))));
+	}

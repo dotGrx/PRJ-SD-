@@ -110,7 +110,7 @@ struct FSD2SkippedMatch
 	uint8 TitleMask = 0;
 	/** it is over when so many have nothing left */
 	int32 MustLose = 1;
-	/** Cross ends it only in the first frames after WINNER has lit up */
+	/** Cross ends it only in the first frames after WINNER has lit up (if it does not end the gauges: FSD2VsLook::bCrossEndsGauges) */
 	int32 CrossFrames = MAX_int32;
 	/** a Royal Rumble: whoever has nothing left makes room for the next of these */
 	const FSD2SkippedRumbleRules* Rumble = nullptr;
@@ -120,7 +120,8 @@ struct FSD2SkippedMatch
 /**
  *  The VS / matchup screen: portraits slide in, VS, the title on the line, the MATCH / RULES 1 / RULES 2 bubbles
  *  (Left / Right, Cross); RULES 1 / 2 open their screens; MATCH starts the match; Triangle goes back.
- *  For a match that is skipped there is no menu: a gauge under each man runs down until the loser has none left (FUN_800b8824).
+ *  For a match that is skipped there is no menu: a gauge under each man runs down until the loser has none left (FUN_800b8824),
+ *  or until Cross.
  */
 class PRJSD_API FSD2VsScreen
 {
@@ -182,6 +183,7 @@ private:
 		TSharedPtr<FSD2MenuSprite> Gauge;
 		int32 Left = -1;
 		bool bLost = false;                  // his picture is dark
+		bool bNew = false;                   // he has just taken another man's place: his picture is still to come
 	};
 	class FPortraitObj;
 	TArray<FPortrait> Portraits;             // one for every place of the arrangement
@@ -190,6 +192,12 @@ private:
 
 	void Build();
 	int32 ToGo = 0;                              // a skipped Royal Rumble: so many are still to be thrown out
+	bool bToTheEnd = false;                      // somebody doesn't want to see how the gauges run down
+
+	/** Cross leads on at any time */
+	bool CanEndGauges() const;
+	/** all the hits that are still missing at once: true when it is over */
+	bool RunGaugesDown();
 
 	/** FUN_800b8824's loop: somebody may be hit; true when enough gauges are empty */
 	bool HitGauges();

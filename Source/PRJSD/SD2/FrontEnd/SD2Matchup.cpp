@@ -2,6 +2,7 @@
 
 #include "SD2/FrontEnd/SD2Matchup.h"
 #include "Algo/Count.h"
+#include "SD2/Core/SD2Original.h"
 #include "SD2/Core/SD2Rng.h"
 #include "SD2/Data/SD2GameData.h"
 #include "SD2/Data/SD2RosterData.h"
@@ -505,6 +506,7 @@ void FSD2VsScreen::Begin(const FSD2MenuArt& InArt, const TArray<FSD2MuEntrant>& 
 	Result = EResult::None;
 	RulesKind = 0;
 	bPortraitsHidden = false;
+	bToTheEnd = false;
 	Skipped = FSD2SkippedMatch();
 	Portraits.Reset();
 	World.Reset();
@@ -539,7 +541,7 @@ void FSD2VsScreen::BeginSkipped(const FSD2MenuArt& InArt, const TArray<FSD2MuEnt
 	HoldFrames = InArt->Pauses.SkippedPictures;
 	Skipped = Match;
 	ToGo = E.Num() + Match.Followers.Num() - 1;
-	Bg.Prompts = ESD2MenuPrompts::None;                     // main flow FUN_800aa734(bg, 999): there is nothing to press
+	Bg.Prompts = ESD2MenuPrompts::None;                     // main flow FUN_800aa734(bg, 999): there is nothing to press (yet)
 }
 
 void FSD2VsScreen::Build()
@@ -664,7 +666,7 @@ bool FSD2VsScreen::HitRumble()
 		{
 			Entrants[P.Slot] = Skipped.Followers[Next];
 			P.Name = Entrants[P.Slot].Name;
-			P.Quad->Picture = SD2PortraitOf(*Art, Entrants[P.Slot]);
+			P.bNew = true;
 			P.Outside = Look->SlideFrames * Look->SlideSpeed;
 			P.Left = R.Gauge;
 		}
@@ -675,6 +677,34 @@ bool FSD2VsScreen::HitRumble()
 		--ToGo;
 	}
 	return ToGo <= 0;
+}
+
+bool FSD2VsScreen::CanEndGauges() const
+{
+	return IsSkipped() && Look->bCrossEndsGauges && !SD2::HasOriginalFaults();
+}
+
+bool FSD2VsScreen::RunGaugesDown()
+{
+	// who wins is known, and the same numbers are drawn: it ends as it could have ended by itself
+	for (FPortrait& P : Portraits)
+	{
+		P.Left = P.Gauge && P.Left < 0 ? Skipped.Rules->Gauge : P.Left;
+	}
+	// (the numbers begin again after so many, and in between everybody is hit. If they didn't hit anybody it would go on frame by frame)
+	const int32 Most = (Entrants.Num() + Skipped.Followers.Num()) * Skipped.Rules->Gauge * UE_ARRAY_COUNT(FSD2Rng::Table);
+	for (int32 i = 0; i < Most; ++i)
+	{
+		for (FPortrait& P : Portraits)
+		{
+			P.Outside = 0;
+		}
+		if (Skipped.Rumble ? HitRumble() : HitGauges())
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void FSD2VsScreen::ShowWinner()
@@ -772,6 +802,12 @@ bool FSD2VsScreen::Tick(uint16 Held, FSD2MenuBackground& Bg, FSD2MenuCanvas& C)
 		// FUN_800b8c80 reads the pad behind a picture, right before anything is done with it: what is pressed shows in the next one
 		Pad.Read(Held);
 	}
+	if (CanEndGauges() && Phase != EPhase::Winner && Phase != EPhase::Finished && !bToTheEnd && (Pad.Edge() & SD2Pad::Cross))
+	{
+		// (also while the men are still coming in: then there are no gauges to be seen. A button that is held does not count again)
+		bToTheEnd = true;
+		Sounds.Add(ESD2MenuSound::Select);
+	}
 	switch (Phase)
 	{
 	case EPhase::Idle:
@@ -814,6 +850,11 @@ bool FSD2VsScreen::Tick(uint16 Held, FSD2MenuBackground& Bg, FSD2MenuCanvas& C)
 			{
 				Menu.SetVisible(true);
 				Menu.FlyIn(World, Look->MenuFlyFrames, OfTheMenu());
+			}
+			else if (CanEndGauges())
+			{
+				Bg.Prompts = ESD2MenuPrompts::BelowNoBack;
+				Bg.FadePromptsIn();
 			}
 		}
 		return true;
@@ -940,13 +981,27 @@ bool FSD2VsScreen::Tick(uint16 Held, FSD2MenuBackground& Bg, FSD2MenuCanvas& C)
 			}
 		}
 		bool bOver = false;
-		if (PhaseFrame < Men.Num())
+		if (bToTheEnd)
+		{
+			bToTheEnd = false;
+			PhaseFrame = FMath::Max(PhaseFrame, Men.Num());
+			bOver = RunGaugesDown();
+		}
+		else if (PhaseFrame < Men.Num())
 		{
 			Men[PhaseFrame]->Left = Men[PhaseFrame]->Gauge ? Skipped.Rules->Gauge : -1;
 		}
 		else
 		{
 			bOver = Skipped.Rumble ? HitRumble() : HitGauges();
+		}
+		for (FPortrait* P : Men)
+		{
+			if (P->bNew)
+			{
+				P->Quad->Picture = SD2PortraitOf(*Art, Entrants[P->Slot]);
+				P->bNew = false;
+			}
 		}
 		++PhaseFrame;
 		Frame(Bg, C);
@@ -969,8 +1024,14 @@ bool FSD2VsScreen::Tick(uint16 Held, FSD2MenuBackground& Bg, FSD2MenuCanvas& C)
 	{
 		// WINNER lights up and stays for a while, or until Cross
 		const int32 LightUp = Look->WinnerFrames;
-		if (PhaseFrame >= LightUp && PhaseFrame < LightUp + Skipped.CrossFrames && (Pad.Pressed & SD2Pad::Cross))
+		const bool bCross = CanEndGauges() ? (Pad.Edge() & SD2Pad::Cross) != 0
+			: PhaseFrame >= LightUp && PhaseFrame < LightUp + Skipped.CrossFrames && (Pad.Pressed & SD2Pad::Cross);
+		if (bCross)
 		{
+			if (CanEndGauges())
+			{
+				Sounds.Add(ESD2MenuSound::Select);
+			}
 			Result = EResult::Skipped;
 			Phase = EPhase::Finished;
 			return false;

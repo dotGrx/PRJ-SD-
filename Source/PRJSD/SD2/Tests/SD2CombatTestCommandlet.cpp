@@ -23,6 +23,7 @@
 #include "SD2/Match/Types/HellInACell/SD2Cell.h"
 #include "SD2/Match/Types/Ladder/SD2Ladder.h"
 #include "SD2/Core/SD2Rng.h"
+#include "SD2/FrontEnd/SD2CardVersus.h"
 #include "SD2/FrontEnd/SD2Matchup.h"
 #include "SD2/FrontEnd/SD2MenuScreens.h"
 #include "SD2/Data/SD2InputData.h"
@@ -8667,6 +8668,7 @@ namespace
 		AddOurs(TEXT("ourmatches"), 2, [](const FString&, bool) { TestOurMatches(); });
 		AddOurs(TEXT("fouls"), 4, [](const FString&, bool) { TestDisqualification(); });
 		AddOurs(TEXT("ourseason"), 2, [](const FString&, bool) { TestOurSeason(); });             // everything unlocked, without SD2's mistakes
+		AddOurs(TEXT("skipped"), 4, [](const FString&, bool) { TestSkippedMatches(); });          // the gauges of a match that is skipped, and Cross
 		Add(TEXT("season"), 2, [](const FString&, bool) { TestSeason(); });                       // the SEASON's rules
 		Add(TEXT("ppv"), 2, [](const FString&, bool) { TestPpv(); });                             // CREATE A P.P.V.'s
 		Add(TEXT("story"), 40, [](const FString&, bool) { TestStory(); });                        // the scenes of its stories
